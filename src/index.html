@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Настройка интернета</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+         background: #f0f2f5; min-height: 100vh; display: flex;
+         align-items: center; justify-content: center; padding: 16px; }
+  .card { background: #fff; border-radius: 12px; padding: 28px 24px;
+          width: 100%; max-width: 420px; box-shadow: 0 2px 12px rgba(0,0,0,.1); }
+  .header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+  h1 { font-size: 18px; font-weight: 600; color: #1a1a2e; }
+  .lang-btn { padding: 4px 10px; border: 1.5px solid #ddd; border-radius: 6px;
+              background: #fff; cursor: pointer; font-size: 12px; font-weight: 600;
+              color: #555; transition: all .15s; }
+  .lang-btn:hover { border-color: #2563eb; color: #2563eb; }
+  .status { background: #f8f9fa; border-radius: 8px; padding: 12px 14px;
+            margin-bottom: 20px; font-size: 13px; color: #555; }
+  .status span { font-weight: 600; color: #222; }
+  .modes { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 6px; margin-bottom: 20px; }
+  .mode-btn { padding: 9px 4px; border: 2px solid #e0e0e0; border-radius: 8px;
+              background: #fff; cursor: pointer; font-size: 12px; font-weight: 500;
+              color: #555; transition: all .15s; text-align: center; }
+  .mode-btn.active { border-color: #2563eb; background: #eff6ff; color: #2563eb; }
+  .mode-btn:hover:not(.active) { border-color: #aaa; }
+  .fields { display: none; flex-direction: column; gap: 12px; margin-bottom: 20px; }
+  .fields.visible { display: flex; }
+  label { font-size: 13px; font-weight: 500; color: #444; margin-bottom: 4px; display: block; }
+  input[type=text], input[type=password] {
+    width: 100%; padding: 10px 12px; border: 1.5px solid #ddd;
+    border-radius: 8px; font-size: 14px; outline: none; transition: border .15s; }
+  input:focus { border-color: #2563eb; }
+  .wifi-row { display: flex; gap: 8px; align-items: flex-end; }
+  .wifi-row > div:first-child { flex: 1; }
+  .scan-btn { padding: 10px 14px; border: 1.5px solid #ddd; border-radius: 8px;
+              background: #fff; cursor: pointer; font-size: 13px; color: #555;
+              white-space: nowrap; transition: all .15s; height: 42px; }
+  .scan-btn:hover { border-color: #2563eb; color: #2563eb; }
+  .scan-btn:disabled { opacity: .5; cursor: default; }
+  .net-list { border: 1.5px solid #ddd; border-radius: 8px; overflow: hidden;
+              display: none; max-height: 200px; overflow-y: auto; }
+  .net-list.visible { display: block; }
+  .net-item { padding: 10px 12px; cursor: pointer; border-bottom: 1px solid #f0f0f0;
+              display: flex; align-items: center; justify-content: space-between;
+              font-size: 14px; transition: background .1s; }
+  .net-item:last-child { border-bottom: none; }
+  .net-item:hover { background: #f0f7ff; }
+  .net-item .ssid { font-weight: 500; }
+  .net-item .meta { font-size: 12px; color: #888; display: flex; gap: 6px; }
+  .hint { font-size: 12px; color: #888; margin-top: -4px; }
+  .btn { width: 100%; padding: 12px; background: #2563eb; color: #fff;
+         border: none; border-radius: 8px; font-size: 15px; font-weight: 600;
+         cursor: pointer; transition: background .15s; }
+  .btn:hover { background: #1d4ed8; }
+  .btn:disabled { background: #93c5fd; cursor: default; }
+  .msg { margin-top: 14px; padding: 10px 14px; border-radius: 8px;
+         font-size: 13px; display: none; }
+  .msg.ok  { background: #dcfce7; color: #166534; display: block; }
+  .msg.err { background: #fee2e2; color: #991b1b; display: block; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="header">
+    <h1 data-i18n="title">Настройка интернета</h1>
+    <button class="lang-btn" id="lang-btn" onclick="toggleLang()">EN</button>
+  </div>
+
+  <div class="status" id="status" data-i18n-loading="loading">Загрузка...</div>
+
+  <div class="modes">
+    <div class="mode-btn" data-mode="dhcp"       onclick="setMode('dhcp')"       data-i18n="cable">Кабель</div>
+    <div class="mode-btn" data-mode="pppoe"      onclick="setMode('pppoe')"      data-i18n="pppoe">PPPoE</div>
+    <div class="mode-btn" data-mode="wificlient" onclick="setMode('wificlient')" data-i18n="wifi">WiFi</div>
+    <div class="mode-btn" data-mode="modem"      onclick="setMode('modem')"      data-i18n="modem">Модем</div>
+  </div>
+
+  <!-- PPPoE -->
+  <div class="fields" id="fields-pppoe">
+    <div>
+      <label data-i18n="login">Логин</label>
+      <input type="text" id="ppp-user" data-i18n-ph="loginPh">
+    </div>
+    <div>
+      <label data-i18n="password">Пароль</label>
+      <input type="password" id="ppp-pass" data-i18n-ph="passwordPh">
+    </div>
+    <div>
+      <label>MTU</label>
+      <input type="text" id="ppp-mtu" value="1492" placeholder="1492">
+    </div>
+    <div>
+      <label data-i18n="serviceName">Service Name</label>
+      <input type="text" id="ppp-service" data-i18n-ph="serviceNamePh">
+      <div class="hint" data-i18n="serviceNameHint">Оставьте пустым — большинству провайдеров не нужно</div>
+    </div>
+  </div>
+
+  <!-- WiFi клиент -->
+  <div class="fields" id="fields-wificlient">
+    <div>
+      <label data-i18n="network">Сеть</label>
+      <div class="wifi-row">
+        <div><input type="text" id="wifi-ssid" data-i18n-ph="networkPh"></div>
+        <button class="scan-btn" id="scan-btn" onclick="startScan()" data-i18n="scan">Найти</button>
+      </div>
+      <div class="net-list" id="net-list"></div>
+    </div>
+    <div>
+      <label data-i18n="wifiPass">Пароль WiFi</label>
+      <input type="password" id="wifi-key" data-i18n-ph="wifiPassPh">
+    </div>
+  </div>
+
+  <!-- USB-модем -->
+  <div class="fields" id="fields-modem">
+    <div>
+      <label>APN</label>
+      <input type="text" id="modem-apn" placeholder="internet">
+    </div>
+    <div>
+      <label data-i18n="simPin">PIN-код SIM</label>
+      <input type="text" id="modem-pin" data-i18n-ph="simPinPh">
+      <div class="hint" data-i18n="simPinHint">Оставьте пустым если PIN не нужен</div>
+    </div>
+  </div>
+
+  <button class="btn" id="apply-btn" onclick="apply()" data-i18n="apply">Применить</button>
+  <div class="msg" id="msg"></div>
+</div>
+
+<script>
+var LANG = localStorage.getItem('lang') || 'ru';
+
+var T = {
+  ru: {
+    title: 'Настройка интернета',
+    cable: 'Кабель', pppoe: 'PPPoE', wifi: 'WiFi', modem: 'Модем',
+    login: 'Логин', loginPh: 'user@provider.ru',
+    password: 'Пароль', passwordPh: '••••••••',
+    network: 'Сеть', networkPh: 'Название сети',
+    wifiPass: 'Пароль WiFi', wifiPassPh: 'Оставьте пустым для открытой сети',
+    scan: 'Найти',
+    serviceName: 'Service Name', serviceNamePh: 'Не указывать', serviceNameHint: 'Оставьте пустым — большинству провайдеров не нужно',
+    simPin: 'PIN-код SIM', simPinPh: '1234', simPinHint: 'Оставьте пустым если PIN не нужен',
+    apply: 'Применить',
+    loading: 'Загрузка...',
+    noData: 'Нет данных',
+    noNets: 'Сети не найдены',
+    scanErr: 'Ошибка сканирования',
+    scanning: '...',
+    applying: 'Применяю...',
+    done: 'Готово. Переподключение займёт несколько секунд.',
+    reconnecting: 'Применяю... Если интернет пропал — это нормально, роутер переподключается.',
+    errPrefix: 'Ошибка: ',
+    modeLabel: { dhcp: 'Кабель (DHCP)', pppoe: 'PPPoE', wificlient: 'WiFi клиент', modem: 'Модем' },
+    mode: 'Режим', net: 'Сеть', ip: 'IP'
+  },
+  en: {
+    title: 'Internet Settings',
+    cable: 'Cable', pppoe: 'PPPoE', wifi: 'WiFi', modem: 'Modem',
+    login: 'Login', loginPh: 'user@provider.com',
+    password: 'Password', passwordPh: '••••••••',
+    network: 'Network', networkPh: 'Network name',
+    wifiPass: 'WiFi Password', wifiPassPh: 'Leave empty for open network',
+    scan: 'Scan',
+    serviceName: 'Service Name', serviceNamePh: 'Leave blank', serviceNameHint: 'Leave empty — most providers do not require it',
+    simPin: 'SIM PIN', simPinPh: '1234', simPinHint: 'Leave empty if no PIN needed',
+    apply: 'Apply',
+    loading: 'Loading...',
+    noData: 'No data',
+    noNets: 'No networks found',
+    scanErr: 'Scan error',
+    scanning: '...',
+    applying: 'Applying...',
+    done: 'Done. Reconnection takes a few seconds.',
+    reconnecting: 'Applying... If internet dropped — this is normal, router is reconnecting.',
+    errPrefix: 'Error: ',
+    modeLabel: { dhcp: 'Cable (DHCP)', pppoe: 'PPPoE', wificlient: 'WiFi client', modem: 'Modem' },
+    mode: 'Mode', net: 'Network', ip: 'IP'
+  }
+};
+
+function t(key) { return T[LANG][key] || key; }
+
+function applyLang() {
+  document.querySelectorAll('[data-i18n]').forEach(function(el) {
+    el.textContent = t(el.getAttribute('data-i18n'));
+  });
+  document.querySelectorAll('[data-i18n-ph]').forEach(function(el) {
+    el.placeholder = t(el.getAttribute('data-i18n-ph'));
+  });
+  document.getElementById('lang-btn').textContent = LANG === 'ru' ? 'EN' : 'RU';
+  document.documentElement.lang = LANG;
+}
+
+function toggleLang() {
+  LANG = LANG === 'ru' ? 'en' : 'ru';
+  localStorage.setItem('lang', LANG);
+  applyLang();
+  // Обновить статус с новым языком
+  renderStatus(lastStatus);
+}
+
+var currentMode = 'dhcp';
+var lastStatus = null;
+
+function setMode(mode) {
+  currentMode = mode;
+  document.querySelectorAll('.mode-btn').forEach(function(b) { b.classList.remove('active'); });
+  document.querySelector('[data-mode="' + mode + '"]').classList.add('active');
+  document.querySelectorAll('.fields').forEach(function(f) { f.classList.remove('visible'); });
+  var f = document.getElementById('fields-' + mode);
+  if (f) f.classList.add('visible');
+  document.getElementById('msg').className = 'msg';
+  if (mode !== 'wificlient') hideNetList();
+}
+
+function hideNetList() {
+  document.getElementById('net-list').classList.remove('visible');
+}
+
+function signalIcon(dbm) {
+  if (dbm >= -55) return '▂▄▆█';
+  if (dbm >= -65) return '▂▄▆·';
+  if (dbm >= -75) return '▂▄··';
+  return '▂···';
+}
+
+function startScan() {
+  var btn = document.getElementById('scan-btn');
+  var list = document.getElementById('net-list');
+  btn.disabled = true;
+  btn.textContent = t('scanning');
+  list.classList.remove('visible');
+  list.innerHTML = '';
+
+  fetch('/cgi-bin/scan.sh')
+    .then(function(r) { return r.json(); })
+    .then(function(nets) {
+      if (!nets.length) {
+        list.innerHTML = '<div class="net-item"><span class="ssid">' + t('noNets') + '</span></div>';
+        list.classList.add('visible');
+        return;
+      }
+      nets.sort(function(a, b) { return b.signal - a.signal; });
+      list.innerHTML = nets.map(function(n) {
+        return '<div class="net-item" onclick="selectNet(\'' +
+          n.ssid.replace(/\\/g,'\\\\').replace(/'/g,"\\'") + '\',\'' + n.enc + '\')">' +
+          '<span class="ssid">' + escHtml(n.ssid) + '</span>' +
+          '<span class="meta">' + signalIcon(n.signal) + (n.enc !== 'none' ? ' 🔒' : '') + '</span>' +
+          '</div>';
+      }).join('');
+      list.classList.add('visible');
+    })
+    .catch(function() {
+      list.innerHTML = '<div class="net-item"><span class="ssid">' + t('scanErr') + '</span></div>';
+      list.classList.add('visible');
+    })
+    .finally(function() {
+      btn.disabled = false;
+      btn.textContent = t('scan');
+    });
+}
+
+function selectNet(ssid, enc) {
+  document.getElementById('wifi-ssid').value = ssid;
+  hideNetList();
+  var keyEl = document.getElementById('wifi-key');
+  if (enc === 'none') {
+    keyEl.value = '';
+    keyEl.placeholder = t('wifiPassPh');
+  } else {
+    keyEl.placeholder = '••••••••';
+    keyEl.focus();
+  }
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function renderStatus(d) {
+  if (!d) return;
+  var modeLabel = t('modeLabel')[d.proto] || d.proto;
+  var html = t('mode') + ': <span>' + modeLabel + '</span>';
+  if (d.ip && d.ip !== '—') html += ' &nbsp;&middot;&nbsp; ' + t('ip') + ': <span>' + d.ip + '</span>';
+  if (d.proto === 'wificlient' && d.sta_ssid) html += '<br>' + t('net') + ': <span>' + d.sta_ssid + '</span>';
+  document.getElementById('status').innerHTML = html;
+}
+
+function loadStatus() {
+  fetch('/cgi-bin/status.sh')
+    .then(function(r) { return r.json(); })
+    .then(function(d) {
+      lastStatus = d;
+      renderStatus(d);
+      var mode = d.proto === 'wificlient' ? 'wificlient' : d.proto;
+      if (['dhcp','pppoe','wificlient','modem'].indexOf(mode) >= 0) setMode(mode);
+      if (d.ppp_user) document.getElementById('ppp-user').value = d.ppp_user;
+      if (d.sta_ssid) document.getElementById('wifi-ssid').value = d.sta_ssid;
+    })
+    .catch(function() { document.getElementById('status').textContent = t('noData'); });
+}
+
+function apply() {
+  var btn = document.getElementById('apply-btn');
+  var msgEl = document.getElementById('msg');
+  btn.disabled = true;
+  btn.textContent = t('applying');
+  msgEl.className = 'msg';
+  hideNetList();
+
+  var body = 'proto=' + currentMode;
+  if (currentMode === 'pppoe') {
+    body += '&username=' + encodeURIComponent(document.getElementById('ppp-user').value);
+    body += '&password=' + encodeURIComponent(document.getElementById('ppp-pass').value);
+    body += '&mtu=' + encodeURIComponent(document.getElementById('ppp-mtu').value || '1492');
+    body += '&service=' + encodeURIComponent(document.getElementById('ppp-service').value);
+  } else if (currentMode === 'wificlient') {
+    body += '&ssid=' + encodeURIComponent(document.getElementById('wifi-ssid').value);
+    body += '&wkey=' + encodeURIComponent(document.getElementById('wifi-key').value);
+  } else if (currentMode === 'modem') {
+    body += '&apn=' + encodeURIComponent(document.getElementById('modem-apn').value || 'internet');
+    body += '&pin=' + encodeURIComponent(document.getElementById('modem-pin').value);
+  }
+
+  fetch('/cgi-bin/apply.sh', {method:'POST', body: body,
+    headers:{'Content-Type':'application/x-www-form-urlencoded'}})
+    .then(function(r) { return r.json(); })
+    .then(function(d) {
+      if (d.ok) {
+        msgEl.className = 'msg ok';
+        msgEl.textContent = t('done');
+        setTimeout(loadStatus, 5000);
+      } else {
+        msgEl.className = 'msg err';
+        msgEl.textContent = t('errPrefix') + d.msg;
+      }
+    })
+    .catch(function() {
+      msgEl.className = 'msg ok';
+      msgEl.textContent = t('reconnecting');
+      setTimeout(loadStatus, 8000);
+    })
+    .finally(function() {
+      btn.disabled = false;
+      btn.textContent = t('apply');
+    });
+}
+
+applyLang();
+loadStatus();
+</script>
+</body>
+</html>
