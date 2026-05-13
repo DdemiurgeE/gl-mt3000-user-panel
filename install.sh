@@ -27,7 +27,7 @@ uci set firewall.@rule[-1].proto='tcp'; \
 uci set firewall.@rule[-1].target='REJECT'; \
 uci commit firewall; /etc/init.d/firewall restart"
 
-echo "### 4. Configuring Nginx"
+echo "### 4. Configuring Nginx and deploying UI"
 $SSH_CMD "sed -i 's/listen 80;/listen 127.0.0.1:80;/g; s/listen \[::\]:80;/listen [::1]:80;/g' /etc/nginx/conf.d/gl.conf"
 # Add user-panel config
 cat << 'EOF' > /tmp/user-panel.conf
@@ -45,6 +45,12 @@ server {
 }
 EOF
 $SCP_CMD /tmp/user-panel.conf root@$ROUTER_IP:/etc/nginx/conf.d/user-panel.conf
-$SSH_CMD "mkdir -p /www/user-panel/cgi-bin; nginx -t && /etc/init.d/nginx restart"
+$SSH_CMD "mkdir -p /www/user-panel/cgi-bin"
+
+# Deploy files from src/
+$SCP_CMD src/index.html root@$ROUTER_IP:/www/user-panel/index.html
+$SCP_CMD src/cgi-bin/* root@$ROUTER_IP:/www/user-panel/cgi-bin/
+
+$SSH_CMD "chmod +x /www/user-panel/cgi-bin/*.sh; nginx -t && /etc/init.d/nginx restart"
 
 echo "Done. Admin Panel is now at: http://localhost:8080 (via ssh -L 8080:127.0.0.1:80 ...)"
